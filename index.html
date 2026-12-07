@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoKesim — 10-Sinf Geometriya Virtual Laboratoriyasi (Izlar Usuli)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --bg-panel: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --accent-trace: #ef4444;
+            --accent-section: #10b981;
+            --accent-point: #f59e0b;
+            --border: #475569;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--text-main); line-height: 1.6; }
+        
+        /* Header & Nav */
+        header {
+            background: rgba(30, 41, 59, 0.95);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(8px);
+        }
+        .logo { font-size: 1.35rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; color: #60a5fa; }
+        nav { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+        .nav-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-muted);
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .nav-btn:hover, .nav-btn.active {
+            background: var(--bg-panel);
+            color: var(--text-main);
+            border-color: var(--border);
+        }
+        .score-badge {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #fff;
+            padding: 0.4rem 0.9rem;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        /* Main Container */
+        main { max-width: 1300px; margin: 1.5rem auto; padding: 0 1.5rem; }
+        .tab-section { display: none; animation: fadeIn 0.3s ease; }
+        .tab-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Lab Layout */
+        .lab-grid {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 1.5rem;
+        }
+        @media (max-width: 960px) { .lab-grid { grid-template-columns: 1fr; } }
+
+        .canvas-wrapper {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            overflow: hidden;
+            position: relative;
+            height: 580px;
+            display: flex;
+            flex-direction: column;
+        }
+        #three-container { flex: 1; width: 100%; height: 100%; cursor: crosshair; }
+        .canvas-hint {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background: rgba(15, 23, 42, 0.8);
+            padding: 0.4rem 0.8rem;
+            border-radius: 0.5rem;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            pointer-events: none;
+            border: 1px solid var(--border);
+        }
+        .legend-box {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            background: rgba(15, 23, 42, 0.85);
+            padding: 0.6rem 0.9rem;
+            border-radius: 0.5rem;
+            font-size: 0.8rem;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+            pointer-events: none;
+        }
+        .legend-item { display: flex; align-items: center; gap: 0.5rem; }
+        .dot { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
+
+        /* Controls Panel */
+        .controls-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.1rem;
+        }
+        h2 { font-size: 1.25rem; color: #f1f5f9; margin-bottom: 0.25rem; }
+        h3 { font-size: 1rem; color: #cbd5e1; margin-bottom: 0.5rem; }
+        
+        .poly-selector { display: grid; grid-template-columns: 1fr; gap: 0.5rem; }
+        .poly-btn {
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 0.65rem 0.9rem;
+            border-radius: 0.5rem;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+        }
+        .poly-btn:hover { border-color: var(--primary); }
+        .poly-btn.active { background: rgba(59, 130, 246, 0.2); border-color: var(--primary); font-weight: 600; }
+
+        .points-display {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+        }
+        .point-pill {
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            font-size: 0.85rem;
+        }
+        .point-pill strong { color: var(--accent-point); display: block; font-size: 1rem; }
+
+        .action-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+        .btn {
+            padding: 0.65rem 1rem;
+            border-radius: 0.5rem;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+        }
+        .btn-primary { background: var(--primary); color: white; grid-column: span 2; }
+        .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-secondary { background: var(--bg-panel); color: var(--text-main); border: 1px solid var(--border); }
+        .btn-secondary:hover { background: #475569; }
+        .btn-danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+        .btn-danger:hover { background: rgba(239, 68, 68, 0.3); }
+
+        /* Trace Method Stepper Box */
+        .stepper-panel {
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid var(--primary);
+            border-radius: 0.75rem;
+            padding: 1rem;
+            display: none;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        .stepper-panel.visible { display: flex; }
+        .step-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: #60a5fa; font-weight: 700; }
+        .step-desc {
+            background: var(--bg-card);
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.9rem;
+            border-left: 3px solid var(--accent-trace);
+            color: #e2e8f0;
+            min-height: 72px;
+        }
+        .step-controls { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.4rem; }
+        .step-btn {
+            background: var(--bg-panel);
+            color: white;
+            border: 1px solid var(--border);
+            padding: 0.5rem;
+            border-radius: 0.4rem;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+        .step-btn:hover:not(:disabled) { background: var(--primary); border-color: var(--primary); }
+        .step-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        /* Content Cards (Theory, Quiz, Results, Teacher) */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            padding: 1.75rem;
+            margin-bottom: 1.5rem;
+        }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { border: 1px solid var(--border); padding: 0.75rem 1rem; text-align: left; }
+        th { background: var(--bg-dark); color: #60a5fa; }
+        
+        .quiz-item {
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+        }
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 0.8rem; }
+        @media (max-width: 600px) { .options-grid { grid-template-columns: 1fr; } }
+        .opt-btn {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 0.65rem 1rem;
+            border-radius: 0.5rem;
+            text-align: left;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .opt-btn:hover { border-color: var(--primary); }
+        .opt-btn.correct { background: rgba(16, 185, 129, 0.25); border-color: #10b981; color: #6ee7b7; }
+        .opt-btn.wrong { background: rgba(239, 68, 68, 0.25); border-color: #ef4444; color: #fca5a5; }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+        .stat-box {
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            text-align: center;
+        }
+        .stat-num { font-size: 2.2rem; font-weight: 800; color: #60a5fa; }
+
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; margin-bottom: 0.4rem; color: var(--text-muted); font-size: 0.9rem; }
+        input[type="text"], input[type="password"] {
+            width: 100%;
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            color: white;
+            padding: 0.7rem;
+            border-radius: 0.5rem;
+            font-size: 0.95rem;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">📐 GeoKesim <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 400;">| Izlar Usuli 3D</span></div>
+    <nav>
+        <button class="nav-btn active" onclick="switchTab('lab', this)">3D Laboratoriya</button>
+        <button class="nav-btn" onclick="switchTab('theory', this)">Nazariya</button>
+        <button class="nav-btn" onclick="switchTab('quiz', this)">Mashqlar</button>
+        <button class="nav-btn" onclick="switchTab('results', this)">Natijalar</button>
+        <button class="nav-btn" onclick="switchTab('teacher', this)">O'qituvchi paneli</button>
+    </nav>
+    <div class="score-badge">⭐ Ball: <span id="header-score">0</span></div>
+</header>
+
+<main>
+    <!-- 1. 3D LABORATORIYA -->
+    <section id="lab" class="tab-section active">
+        <div class="lab-grid">
+            <div class="canvas-wrapper">
+                <div class="canvas-hint">🖱️ Aylantirish: Chap tugma | Yaqinlashtirish: G'ildirak | Nuqta qo'yish: Qirra ustiga bosing</div>
+                <div id="three-container"></div>
+                <div class="legend-box">
+                    <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span> Ko'pyoq qirralari</div>
+                    <div class="legend-item"><span class="dot" style="background:#94a3b8; border-bottom: 2px dashed #fff;"></span> Yordamchi davom chiziqlar (punktir)</div>
+                    <div class="legend-item"><span class="dot" style="background:#ef4444; height:5px;"></span> Kesuvchi tekislik IZI (asos tekisligida)</div>
+                    <div class="legend-item"><span class="dot" style="background:#10b981; height:5px;"></span> Kesim qirralari va yuzasi</div>
+                </div>
+            </div>
+
+            <div class="controls-card">
+                <div>
+                    <h2>3D Virtual Laboratoriya</h2>
+                    <p style="font-size: 0.85rem; color: var(--text-muted);">Qirralardan 3 ta nuqta belgilang va <strong>izlar usuli</strong> orqali kesim yasalishini qadamma-qadam kuzating.</p>
+                </div>
+
+                <div>
+                    <h3>1. Ko'pyoq turini tanlang:</h3>
+                    <div class="poly-selector">
+                        <button class="poly-btn active" onclick="selectPolyhedron('cube', this)">🟦 Kub (ABCDA₁B₁C₁D₁)</button>
+                        <button class="poly-btn" onclick="selectPolyhedron('pyramid', this)">🔺 To'g'ri to'rtburchakli piramida (SABCD)</button>
+                        <button class="poly-btn" onclick="selectPolyhedron('prism', this)">📐 Uchburchakli prizma (ABCA₁B₁C₁)</button>
+                    </div>
+                </div>
+
+                <div>
+                    <h3>2. Tanlangan nuqtalar (3 ta nuqta):</h3>
+                    <div class="points-display">
+                        <div class="point-pill">M<strong id="pt-M">—</strong></div>
+                        <div class="point-pill">N<strong id="pt-N">—</strong></div>
+                        <div class="point-pill">K<strong id="pt-K">—</strong></div>
+                    </div>
+                </div>
+
+                <div class="action-btns">
+                    <button id="btn-build" class="btn btn-primary" onclick="startTraceMethod()" disabled>✨ Izlar usuli bilan yasash</button>
+                    <button class="btn btn-secondary" onclick="loadPresetExample()">🎲 Tayyor misol</button>
+                    <button class="btn btn-danger" onclick="resetScene()">🔄 Tozalash</button>
+                </div>
+
+                <!-- QADAMMA-QADAM IZLAR USULI PANELI -->
+                <div id="stepper-panel" class="stepper-panel">
+                    <div class="step-header">
+                        <span>📐 IZLAR USULI BOSQICHLARI</span>
+                        <span id="step-counter">1 / 5</span>
+                    </div>
+                    <div id="step-desc" class="step-desc">
+                        Qadam tavsifi shu yerda chiqadi...
+                    </div>
+                    <div class="step-controls">
+                        <button id="btn-prev" class="step-btn" onclick="prevStep()">⏮️ Oldingi</button>
+                        <button id="btn-auto" class="step-btn" onclick="toggleAutoPlay()">⏯️ Avto</button>
+                        <button id="btn-next" class="step-btn" onclick="nextStep()">Keyingi ⏭️</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. NAZARIYA -->
+    <section id="theory" class="tab-section">
+        <div class="card">
+            <h2>10-sinf Geometriya: Izlar usuli bilan kesim yasash</h2>
+            <p style="margin-top: 0.5rem; color: var(--text-muted);">
+                <strong>Ko'pyoqning kesimi</strong> — ko'pyoqni biror kesuvchi tekislik bilan kesganda hosil bo'ladigan yassi ko'pburchakdir. Kesuvchi tekislikning ko'pyoq asosi tekisligi bilan kesishish chizig'i <strong>tekislikning izi</strong> deyiladi.
+            </p>
+            <h3 style="margin-top: 1.25rem; color: #60a5fa;">Izlar usulining 5 asosiy qadami:</h3>
+            <ol style="margin-left: 1.5rem; margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                <li><strong>Bitta yoqdagi nuqtalarni tutashtirish:</strong> Berilgan 3 nuqtadan bitta yoqda yotuvchi ikkitasini (masalan, $M$ va $N$) to'g'ri chiziq kesmasi bilan tutashtiramiz.</li>
+                <li><strong>Yordamchi kesishish nuqtasini topish:</strong> Chizilgan $MN$ kesmani davom ettirib, shu yoqning asos tekisligidagi qirrasi (yoki uning davomi) bilan kesishish nuqtasi ($X$) ni topamiz.</li>
+                <li><strong>Asosiy izni qurish:</strong> Topilgan $X$ nuqta ham, uchinchi $K$ nuqta ham asos tekisligida yotadi. Ular orqali o'tuvchi to'g'ri chiziq kesuvchi tekislikning <strong>asosiy izi</strong> bo'ladi.</li>
+                <li><strong>Asos qirralari bilan kesishish nuqtalarini aniqlash:</strong> Asosiy iz asosning boshqa qirralarini (yoki davomini) kesib o'tgan nuqtalarni belgilaymiz va ularni yuqoridagi nuqtalar bilan tutashtiramiz (hamda parallel yoqlar xossasidan foydalanamiz).</li>
+                <li><strong>Yopiq ko'pburchak hosil qilish:</strong> Barcha yoqlardagi kesim kesmalarini tutashtirib, yakuniy ko'pburchakni hosil qilamiz.</li>
+            </ol>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ko'pyoq turi</th>
+                        <th>Yoqlar soni</th>
+                        <th>Hosil bo'lishi mumkin bo'lgan kesimlar</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Kub</strong></td>
+                        <td>6 ta kvadrat</td>
+                        <td>Uchburchak, to'rtburchak, beshburchak, oltiburchak</td>
+                    </tr>
+                    <tr>
+                        <td><strong>To'rtburchakli piramida</strong></td>
+                        <td>5 ta (1 asos, 4 yon)</td>
+                        <td>Uchburchak, to'rtburchak, beshburchak</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Uchburchakli prizma</strong></td>
+                        <td>5 ta (2 asos, 3 yon)</td>
+                        <td>Uchburchak, to'rtburchak, beshburchak</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- 3. MASHQLAR -->
+    <section id="quiz" class="tab-section">
+        <div class="card">
+            <h2>Interaktiv Mashqlar va Topshiriqlar</h2>
+            <p style="color: var(--text-muted); margin-bottom: 1rem;">Har bir to'g'ri javob uchun <strong>+10 ball</strong> beriladi.</p>
+            <div id="quiz-container"></div>
+        </div>
+    </section>
+
+    <!-- 4. NATIJALAR -->
+    <section id="results" class="tab-section">
+        <div class="card">
+            <h2>O'quvchi Natijalari va Statistika</h2>
+            <div class="stats-grid" style="margin-top: 1rem;">
+                <div class="stat-box">
+                    <div class="stat-num" id="stat-score">0</div>
+                    <div style="color: var(--text-muted);">Jami to'plangan ball</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-num" id="stat-solved">0</div>
+                    <div style="color: var(--text-muted);">Yechilgan mashqlar</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-num" id="stat-sections">0</div>
+                    <div style="color: var(--text-muted);">3D yasalgan kesimlar</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. O'QITUVCHI PANELI -->
+    <section id="teacher" class="tab-section">
+        <div class="card">
+            <h2>O'qituvchi Boshqaruv Paneli — Yangi Mashq Qo'shish</h2>
+            <div id="teacher-auth" style="margin-top: 1rem;">
+                <p style="color: var(--text-muted); margin-bottom: 0.75rem;">Panelga kirish uchun PIN-kodni kiriting (standart kod: <strong>1234</strong>):</p>
+                <div style="display: flex; gap: 0.5rem; max-width: 320px;">
+                    <input type="password" id="teacher-pin" placeholder="PIN-kod...">
+                    <button class="btn btn-primary" style="grid-column: auto;" onclick="unlockTeacher()">Kirish</button>
+                </div>
+            </div>
+            <div id="teacher-form" style="display: none; margin-top: 1rem;">
+                <div class="form-group">
+                    <label>Savol matni:</label>
+                    <input type="text" id="q-text" placeholder="Masalan: Kub tekislik bilan kesilganda ko'pi bilan nechta burchakli kesim hosil bo'ladi?">
+                </div>
+                <div class="form-group">
+                    <label>Variantlar (vergul bilan ajrating):</label>
+                    <input type="text" id="q-opts" placeholder="4 burchakli, 5 burchakli, 6 burchakli, 8 burchakli">
+                </div>
+                <div class="form-group">
+                    <label>To'g'ri javob (yuqoridagi variantlardan biri bilan bir xil yozing):</label>
+                    <input type="text" id="q-ans" placeholder="6 burchakli">
+                </div>
+                <button class="btn btn-primary" style="width: auto;" onclick="addQuestion()">➕ Mashqni qo'shish</button>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script>
+// ==================== STATE & STORAGE ====================
+let state = JSON.parse(localStorage.getItem('geokesim_v2')) || {
+    score: 0,
+    solved: 0,
+    sectionsBuilt: 0,
+    questions: [
+        {
+            q: "Izlar usulida kesuvchi tekislikning asosiy izi qayerda yotadi?",
+            opts: ["Ko'pyoqning asos tekisligida", "Faqat yon yoqda", "Ko'pyoq ichida", "Cheksizlikda"],
+            ans: "Ko'pyoqning asos tekisligida"
+        },
+        {
+            q: "Kubni tekislik bilan kesganda eng ko'pi bilan necha burchakli ko'pburchak hosil bo'ladi?",
+            opts: ["To'rtburchak", "Beshburchak", "Oltiburchak", "Sakkizburchak"],
+            ans: "Oltiburchak"
+        },
+        {
+            q: "Agar kesuvchi tekislik ko'pyoqning ikkita parallel yog'ini kesib o'tsa, kesim chiziqlari o'zaro qanday joylashadi?",
+            opts: ["Perpendikulyar bo'ladi", "Parallel bo'ladi", "Uchrashadi", "Ayqash bo'ladi"],
+            ans: "Parallel bo'ladi"
+        }
+    ]
+};
+
+function saveState() {
+    localStorage.setItem('geokesim_v2', JSON.stringify(state));
+    updateStatsUI();
+}
+
+function updateStatsUI() {
+    document.getElementById('header-score').innerText = state.score;
+    document.getElementById('stat-score').innerText = state.score;
+    document.getElementById('stat-solved').innerText = state.solved;
+    document.getElementById('stat-sections').innerText = state.sectionsBuilt;
+}
+
+// ==================== NAVIGATION ====================
+function switchTab(tabId, btn) {
+    document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(tabId).classList.add('active');
+    btn.classList.add('active');
+    if (tabId === 'lab' && renderer) {
+        onWindowResize();
+    }
+}
+
+// ==================== THREE.JS 3D ENGINE ====================
+let scene, camera, renderer, controls;
+let currentPolyType = 'cube';
+let polyData = null;
+let edgeMeshes = [];
+let selectedPoints = []; // { point: THREE.Vector3, edgeIndex: number, label: string }
+let pointMarkersGroup = new THREE.Group();
+let constructionSteps = []; // { group: THREE.Group, desc: string }
+let currentStepIdx = 0;
+let autoPlayTimer = null;
+
+const container = document.getElementById('three-container');
+
+function initThree() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f172a);
+
+    camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(5.5, 4.5, 6.5);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    container.appendChild(renderer.domElement);
+
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+
+    // Base Plane Grid (Asos tekisligi vizualizatsiyasi)
+    const gridHelper = new THREE.GridHelper(12, 12, 0x334155, 0x1e293b);
+    gridHelper.position.y = -1.5;
+    scene.add(gridHelper);
+
+    const planeGeo = new THREE.PlaneGeometry(12, 12);
+    const planeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
+    const basePlaneMesh = new THREE.Mesh(planeGeo, planeMat);
+    basePlaneMesh.rotation.x = -Math.PI / 2;
+    basePlaneMesh.position.y = -1.505;
+    scene.add(basePlaneMesh);
+
+    // Lights
+    const ambient = new THREE.AmbientLight(0xffffff, 0.8);
+    scene.add(ambient);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.6);
+    dirLight.position.set(5, 10, 7);
+    scene.add(dirLight);
+
+    scene.add(pointMarkersGroup);
+
+    window.addEventListener('resize', onWindowResize);
+    renderer.domElement.addEventListener('pointerdown', onCanvasClick);
+
+    buildPolyhedron('cube');
+    animate();
+}
+
+function onWindowResize() {
+    if (!container.clientWidth) return;
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+}
+
+// ==================== POLYHEDRON DEFINITIONS ====================
+function getPolyhedronDefinition(type) {
+    const y0 = -1.5; // Asos tekisligi (y = -1.5)
+    const y1 = 1.5;
+    if (type === 'cube') {
+        const s = 1.5;
+        const v = {
+            A: new THREE.Vector3(-s, y0, s),
+            B: new THREE.Vector3(s, y0, s),
+            C: new THREE.Vector3(s, y0, -s),
+            D: new THREE.Vector3(-s, y0, -s),
+            A1: new THREE.Vector3(-s, y1, s),
+            B1: new THREE.Vector3(s, y1, s),
+            C1: new THREE.Vector3(s, y1, -s),
+            D1: new THREE.Vector3(-s, y1, -s),
+        };
+        const edges = [
+            ['A','B'], ['B','C'], ['C','D'], ['D','A'],
+            ['A1','B1'], ['B1','C1'], ['C1','D1'], ['D1','A1'],
+            ['A','A1'], ['B','B1'], ['C','C1'], ['D','D1']
+        ];
+        const faces = [
+            ['A','B','C','D'], ['A1','B1','C1','D1'],
+            ['A','B','B1','A1'], ['B','C','C1','B1'],
+            ['C','D','D1','C1'], ['D','A','A1','D1']
+        ];
+        return { vertices: v, edges, faces, baseY: y0 };
+    } else if (type === 'pyramid') {
+        const s = 1.7;
+        const v = {
+            A: new THREE.Vector3(-s, y0, s),
+            B: new THREE.Vector3(s, y0, s),
+            C: new THREE.Vector3(s, y0, -s),
+            D: new THREE.Vector3(-s, y0, -s),
+            S: new THREE.Vector3(0, 1.8, 0)
+        };
+        const edges = [
+            ['A','B'], ['B','C'], ['C','D'], ['D','A'],
+            ['S','A'], ['S','B'], ['S','C'], ['S','D']
+        ];
+        const faces = [
+            ['A','B','C','D'],
+            ['S','A','B'], ['S','B','C'], ['S','C','D'], ['S','D','A']
+        ];
+        return { vertices: v, edges, faces, baseY: y0 };
+    } else {
+        // Triangular Prism
+        const v = {
+            A: new THREE.Vector3(-1.6, y0, 1.3),
+            B: new THREE.Vector3(1.6, y0, 1.3),
+            C: new THREE.Vector3(0, y0, -1.5),
+            A1: new THREE.Vector3(-1.6, y1, 1.3),
+            B1: new THREE.Vector3(1.6, y1, 1.3),
+            C1: new THREE.Vector3(0, y1, -1.5)
+        };
+        const edges = [
+            ['A','B'], ['B','C'], ['C','A'],
+            ['A1','B1'], ['B1','C1'], ['C1','A1'],
+            ['A','A1'], ['B','B1'], ['C','C1']
+        ];
+        const faces = [
+            ['A','B','C'], ['A1','B1','C1'],
+            ['A','B','B1','A1'], ['B','C','C1','B1'], ['C','A','A1','C1']
+        ];
+        return { vertices: v, edges, faces, baseY: y0 };
+    }
+}
+
+let polyGroup = new THREE.Group();
+let labelsGroup = new THREE.Group();
+
+function createTextSprite(text, color = '#94a3b8') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128; canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.font = 'Bold 36px Segoe UI, sans-serif';
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 64, 32);
+    const tex = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(0.9, 0.45, 1);
+    return sprite;
+}
+
+function buildPolyhedron(type) {
+    scene.remove(polyGroup);
+    scene.remove(labelsGroup);
+    polyGroup = new THREE.Group();
+    labelsGroup = new THREE.Group();
+    edgeMeshes = [];
+
+    polyData = getPolyhedronDefinition(type);
+
+    // Draw Vertices & Labels
+    for (const [name, pos] of Object.entries(polyData.vertices)) {
+        const dot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.06, 16, 16),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        dot.position.copy(pos);
+        polyGroup.add(dot);
+
+        const label = createTextSprite(name, '#e2e8f0');
+        label.position.copy(pos).add(new THREE.Vector3(0, 0.25, 0));
+        labelsGroup.add(label);
+    }
+
+    // Draw Edges (Visual + Invisible Thick Hitbox for easy clicking)
+    polyData.edges.forEach((edge, idx) => {
+        const p1 = polyData.vertices[edge[0]];
+        const p2 = polyData.vertices[edge[1]];
+        const dir = new THREE.Vector3().subVectors(p2, p1);
+        const len = dir.length();
+        const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+
+        // Visual edge
+        const visGeo = new THREE.CylinderGeometry(0.025, 0.025, len, 12);
+        const visMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        const visMesh = new THREE.Mesh(visGeo, visMat);
+        visMesh.position.copy(mid);
+        visMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+        polyGroup.add(visMesh);
+
+        // Hitbox cylinder
+        const hitGeo = new THREE.CylinderGeometry(0.18, 0.18, len, 8);
+        const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+        const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+        hitMesh.position.copy(mid);
+        hitMesh.quaternion.copy(visMesh.quaternion);
+        hitMesh.userData = { edgeIndex: idx, p1, p2, name: edge[0] + edge[1] };
+        polyGroup.add(hitMesh);
+        edgeMeshes.push(hitMesh);
+    });
+
+    scene.add(polyGroup);
+    scene.add(labelsGroup);
+}
+
+function selectPolyhedron(type, btn) {
+    currentPolyType = type;
+    document.querySelectorAll('.poly-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    resetScene();
+    buildPolyhedron(type);
+}
+
+// ==================== POINT SELECTION ====================
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+let pointerDownPos = { x: 0, y: 0 };
+
+container.addEventListener('pointerdown', (e) => {
+    pointerDownPos = { x: e.clientX, y: e.clientY };
+});
+
+function onCanvasClick(e) {
+    // Ignore drag rotations
+    const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+    if (dist > 5) return;
+    if (selectedPoints.length >= 3) return;
+
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(mouse, camera);
+    const intersects = raycaster.intersectObjects(edgeMeshes);
+
+    if (intersects.length > 0) {
+        const hit = intersects[0];
+        const { edgeIndex, p1, p2, name } = hit.object.userData;
+
+        // Project hit point onto exact edge segment
+        const line = new THREE.Line3(p1, p2);
+        const exactPt = new THREE.Vector3();
+        line.closestPointToPoint(hit.point, true, exactPt);
+
+        // Snap slightly away from endpoints for clean trace demonstration
+        const t = p1.distanceTo(exactPt) / p1.distanceTo(p2);
+        const clampedT = Math.max(0.15, Math.min(0.85, t));
+        exactPt.lerpVectors(p1, p2, clampedT);
+
+        addSelectedPoint(exactPt, edgeIndex, name);
+    }
+}
+
+function addSelectedPoint(pt, edgeIndex, edgeName) {
+    const labels = ['M', 'N', 'K'];
+    const label = labels[selectedPoints.length];
+    selectedPoints.push({ point: pt, edgeIndex, edgeName, label });
+
+    // Render 3D point sphere + label
+    const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 20, 20),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+    );
+    sphere.position.copy(pt);
+    pointMarkersGroup.add(sphere);
+
+    const sprite = createTextSprite(label, '#fbbf24');
+    sprite.position.copy(pt).add(new THREE.Vector3(0.22, 0.22, 0));
+    pointMarkersGroup.add(sprite);
+
+    document.getElementById(`pt-${label}`).innerText = edgeName;
+
+    if (selectedPoints.length === 3) {
+        document.getElementById('btn-build').disabled = false;
+    }
+}
+
+function resetScene() {
+    stopAutoPlay();
+    selectedPoints = [];
+    pointMarkersGroup.clear();
+    clearConstructionSteps();
+    ['M', 'N', 'K'].forEach(l => document.getElementById(`pt-${l}`).innerText = '—');
+    document.getElementById('btn-build').disabled = true;
+    document.getElementById('stepper-panel').classList.remove('visible');
+}
+
+function loadPresetExample() {
+    resetScene();
+    const v = polyData.vertices;
+    if (currentPolyType === 'cube') {
+        addSelectedPoint(new THREE.Vector3().lerpVectors(v.A, v.A1, 0.65), 8, 'AA₁');
+        addSelectedPoint(new THREE.Vector3().lerpVectors(v.B, v.B1, 0.35), 9, 'BB₁');
+        addSelectedPoint(new THREE.Vector3().lerpVectors(v.D, v.C, 0.45), 2, 'DC');
+    } else if (currentPolyType === 'pyramid') {
+        addSelectedPoint(new THREE.Vector3().lerpVectors(v.S, v.A, 0.55), 4, 'SA');
+        addSelectedPoint(new THREE.Vector3().lerpVectors(v.S, v.B, 0.30), 5, 'SB');
+        addSelectedPoint(new THREE.Vector3().lerpVectors(v.D, v.C, 0.50), 2, 'DC');
+    } else {
+        addSelectedPoint(new THREE.Vector3().lerpVectors(v.A, v.A1, 0.70), 6, 'AA₁');
+        addSelectedPoint(new THREE.Vector3().lerpVectors(v.B, v.B1, 0.35), 7, 'BB₁');
+        addSelectedPoint(new THREE.Vector3().lerpVectors(v.C, v.B, 0.40), 1, 'CB');
+    }
+    startTraceMethod();
+}
+
+// ==================== TRACE METHOD (IZLAR USULI) GEOMETRY ENGINE ====================
+function clearConstructionSteps() {
+    constructionSteps.forEach(s => scene.remove(s.group));
+    constructionSteps = [];
+    currentStepIdx = 0;
+}
+
+function createLine(p1, p2, color, radius = 0.03) {
+    const dir = new THREE.Vector3().subVectors(p2, p1);
+    const len = dir.length();
+    if (len < 0.001) return new THREE.Group();
+    const geo = new THREE.CylinderGeometry(radius, radius, len, 12);
+    const mat = new THREE.MeshBasicMaterial({ color });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.addVectors(p1, p2).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    return mesh;
+}
+
+function createDashedLine(p1, p2, color = 0xcbd5e1) {
+    const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+    const mat = new THREE.LineDashedMaterial({ color, dashSize: 0.18, gapSize: 0.12 });
+    const line = new THREE.Line(geo, mat);
+    line.computeLineDistances();
+    return line;
+}
+
+function createAuxiliaryPoint(pos, labelText, color = 0xef4444) {
+    const grp = new THREE.Group();
+    const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 16, 16),
+        new THREE.MeshBasicMaterial({ color })
+    );
+    mesh.position.copy(pos);
+    grp.add(mesh);
+
+    if (labelText) {
+        const sp = createTextSprite(labelText, '#fca5a5');
+        sp.position.copy(pos).add(new THREE.Vector3(0.2, 0.25, 0));
+        grp.add(sp);
+    }
+    return grp;
+}
+
+// Check if two points share a polyhedron face
+function getSharedFace(ptA, ptB) {
+    const tol = 0.03;
+    for (const faceVerts of polyData.faces) {
+        const pts = faceVerts.map(name => polyData.vertices[name]);
+        const normal = new THREE.Vector3().subVectors(pts[1], pts[0]).cross(new THREE.Vector3().subVectors(pts[2], pts[0])).normalize();
+        const dA = Math.abs(new THREE.Vector3().subVectors(ptA, pts[0]).dot(normal));
+        const dB = Math.abs(new THREE.Vector3().subVectors(ptB, pts[0]).dot(normal));
+        if (dA < tol && dB < tol) return faceVerts;
+    }
+    return null;
+}
+
+// Compute exact polygon intersection of plane (M, N, K) with all polyhedron edges
+function computeSectionPolygon(pM, pN, pK) {
+    const plane = new THREE.Plane().setFromCoplanarPoints(pM, pN, pK);
+    if (plane.normal.lengthSq() < 1e-6) return null;
+
+    const intersections = [];
+    polyData.edges.forEach(edge => {
+        const a = polyData.vertices[edge[0]];
+        const b = polyData.vertices[edge[1]];
+        const line = new THREE.Line3(a, b);
+        const target = new THREE.Vector3();
+        if (plane.intersectLine(line, target)) {
+            // Deduplicate
+            if (!intersections.some(p => p.distanceTo(target) < 0.02)) {
+                intersections.push(target);
+            }
+        }
+    });
+
+    if (intersections.length < 3) return null;
+
+    // Sort vertices cyclically around centroid
+    const center = new THREE.Vector3();
+    intersections.forEach(p => center.add(p));
+    center.divideScalar(intersections.length);
+
+    const refVec = new THREE.Vector3().subVectors(intersections[0], center).normalize();
+    const tangent = new THREE.Vector3().crossVectors(plane.normal, refVec).normalize();
+
+    intersections.sort((a, b) => {
+        const va = new THREE.Vector3().subVectors(a, center);
+        const vb = new THREE.Vector3().subVectors(b, center);
+        return Math.atan2(va.dot(tangent), va.dot(refVec)) - Math.atan2(vb.dot(tangent), vb.dot(refVec));
+    });
+
+    return intersections;
+}
+
+function startTraceMethod() {
+    clearConstructionSteps();
+    const [M, N, K] = selectedPoints;
+    const polyVerts = computeSectionPolygon(M.point, N.point, K.point);
+
+    if (!polyVerts) {
+        alert("Tanlangan 3 ta nuqta bitta to'g'ri chiziqda yotadi. Boshqa nuqtalar tanlang!");
+        return;
+    }
+
+    const baseY = polyData.baseY;
+    const plane = new THREE.Plane().setFromCoplanarPoints(M.point, N.point, K.point);
+
+    // Pair selection for Step 1: prioritize a pair on the same face (excluding base if possible)
+    let p1 = M, p2 = N, p3 = K;
+    const pairs = [[M, N, K], [N, K, M], [M, K, N]];
+    for (const [a, b, c] of pairs) {
+        const f = getSharedFace(a.point, b.point);
+        if (f && !(Math.abs(a.point.y - baseY) < 0.02 && Math.abs(b.point.y - baseY) < 0.02)) {
+            p1 = a; p2 = b; p3 = c;
+            break;
+        }
+    }
+
+    // --- STEP 1: Connect two points on the same face ---
+    const g1 = new THREE.Group();
+    g1.add(createLine(p1.point, p2.point, 0x10b981, 0.035));
+    constructionSteps.push({
+        group: g1,
+        desc: `1-qadam: Bitta yoqda yotuvchi ${p1.label} va ${p2.label} nuqtalarni to'g'ri chiziq kesmasi bilan tutashtiramiz.`
+    });
+
+    // --- STEP 2: Find intersection X with the base plane (y = baseY) ---
+    const g2 = new THREE.Group();
+    const dir12 = new THREE.Vector3().subVectors(p2.point, p1.point);
+    let pointX = null;
+
+    if (Math.abs(dir12.y) > 0.02) {
+        // Line p1-p2 intersects base plane y = baseY at t: p1.y + t * dir12.y = baseY
+        const t = (baseY - p1.point.y) / dir12.y;
+        const candX = new THREE.Vector3().copy(p1.point).addScaledVector(dir12, t);
+        if (candX.length() < 8.5) {
+            pointX = candX;
+            const closerPt = p1.point.distanceTo(pointX) < p2.point.distanceTo(pointX) ? p1.point : p2.point;
+            g2.add(createDashedLine(closerPt, pointX, 0xffffff));
+            g2.add(createAuxiliaryPoint(pointX, 'X', 0xef4444));
+
+            // Also extend the corresponding base edge of that shared face to X
+            const sharedFace = getSharedFace(p1.point, p2.point);
+            if (sharedFace) {
+                const baseVerts = sharedFace.map(n => polyData.vertices[n]).filter(v => Math.abs(v.y - baseY) < 0.02);
+                if (baseVerts.length === 2) {
+                    const closerBaseV = baseVerts[0].distanceTo(pointX) < baseVerts[1].distanceTo(pointX) ? baseVerts[0] : baseVerts[1];
+                    g2.add(createDashedLine(closerBaseV, pointX, 0x94a3b8));
+                }
+            }
+        }
+    }
+
+    if (pointX) {
+        constructionSteps.push({
+            group: g2,
+            desc: `2-qadam: ${p1.label}${p2.label} kesmani davom ettirib, asos tekisligidagi qirra davomi bilan kesishish nuqtasi (X) ni topamiz.`
+        });
+    } else {
+        // Parallel case
+        const dirUnit = dir12.clone().normalize();
+        const parA = new THREE.Vector3().copy(p3.point).addScaledVector(dirUnit, -2.5);
+        const parB = new THREE.Vector3().copy(p3.point).addScaledVector(dirUnit, 2.5);
+        g2.add(createDashedLine(parA, parB, 0xef4444));
+        constructionSteps.push({
+            group: g2,
+            desc: `2-qadam (Parallel holat): ${p1.label}${p2.label} kesma asos tekisligiga parallel. Shu sababli ${p3.label} nuqtadan ${p1.label}${p2.label} ga parallel to'g'ri chiziq o'tkazamiz.`
+        });
+    }
+
+    // --- STEP 3: Draw Main Trace on the Base Plane ---
+    const g3 = new THREE.Group();
+    const baseIntersections = polyVerts.filter(v => Math.abs(v.y - baseY) < 0.03);
+    if (pointX && Math.abs(p3.point.y - baseY) < 0.03) {
+        // Extend trace line across base plane
+        const traceDir = new THREE.Vector3().subVectors(p3.point, pointX).normalize();
+        const tStart = new THREE.Vector3().copy(pointX).addScaledVector(traceDir, -0.5);
+        const tEnd = new THREE.Vector3().copy(p3.point).addScaledVector(traceDir, 2.5);
+        g3.add(createLine(tStart, tEnd, 0xef4444, 0.04));
+        constructionSteps.push({
+            group: g3,
+            desc: `3-qadam: X va ${p3.label} nuqtalar bitta asos tekisligida yotadi. Ular orqali kesuvchi tekislikning ASOSIY IZI (qizil chiziq) ni o'tkazamiz.`
+        });
+    } else if (baseIntersections.length >= 2) {
+        const traceDir = new THREE.Vector3().subVectors(baseIntersections[1], baseIntersections[0]).normalize();
+        const tStart = new THREE.Vector3().copy(baseIntersections[0]).addScaledVector(traceDir, -1.2);
+        const tEnd = new THREE.Vector3().copy(baseIntersections[1]).addScaledVector(traceDir, 1.2);
+        g3.add(createLine(tStart, tEnd, 0xef4444, 0.04));
+        constructionSteps.push({
+            group: g3,
+            desc: `3-qadam: Asos tekisligida kesuvchi tekislikning ASOSIY IZI (qizil chiziq) hosil qilinadi.`
+        });
+    } else {
+        constructionSteps.push({
+            group: g3,
+            desc: `3-qadam: Hosil bo'lgan iz chizig'i yordamida qo'shni yoqlardagi kesim chiziqlari yo'nalishi aniqlanadi.`
+        });
+    }
+
+    // --- STEP 4: Intersection points on remaining edges ---
+    const g4 = new THREE.Group();
+    polyVerts.forEach((pt, idx) => {
+        const isOriginal = selectedPoints.some(sp => sp.point.distanceTo(pt) < 0.04);
+        if (!isOriginal) {
+            g4.add(createAuxiliaryPoint(pt, `P${idx + 1}`, 0x10b981));
+        }
+    });
+    for (let i = 0; i < polyVerts.length; i++) {
+        const a = polyVerts[i];
+        const b = polyVerts[(i + 1) % polyVerts.length];
+        g4.add(createLine(a, b, 0x10b981, 0.038));
+    }
+    constructionSteps.push({
+        group: g4,
+        desc: `4-qadam: Izning asos qirralari bilan kesishish nuqtalarini belgilab, barcha yoqlardagi kesim kesmalarini tutashtiramiz.`
+    });
+
+    // --- STEP 5: Final shaded section polygon ---
+    const g5 = new THREE.Group();
+    const shapeGeo = new THREE.BufferGeometry();
+    const verticesArr = [];
+    for (let i = 1; i < polyVerts.length - 1; i++) {
+        verticesArr.push(
+            polyVerts[0].x, polyVerts[0].y, polyVerts[0].z,
+            polyVerts[i].x, polyVerts[i].y, polyVerts[i].z,
+            polyVerts[i + 1].x, polyVerts[i + 1].y, polyVerts[i + 1].z
+        );
+    }
+    shapeGeo.setAttribute('position', new THREE.Float32BufferAttribute(verticesArr, 3));
+    shapeGeo.computeVertexNormals();
+    const shapeMat = new THREE.MeshBasicMaterial({
+        color: 0x10b981,
+        transparent: true,
+        opacity: 0.42,
+        side: THREE.DoubleSide,
+        depthWrite: false
+    });
+    g5.add(new THREE.Mesh(shapeGeo, shapeMat));
+    constructionSteps.push({
+        group: g5,
+        desc: `5-qadam (Yakun): Yopiq ${polyVerts.length}-burchakli kesim hosil bo'ldi! Endi shaklni aylantirib barcha yoqlardan kuzatishingiz mumkin.`
+    });
+
+    // Add all step groups to scene
+    constructionSteps.forEach(s => scene.add(s.group));
+    document.getElementById('stepper-panel').classList.add('visible');
+
+    state.sectionsBuilt += 1;
+    saveState();
+
+    renderStep(0);
+}
+
+function renderStep(idx) {
+    currentStepIdx = idx;
+    constructionSteps.forEach((step, i) => {
+        step.group.visible = (i <= idx);
+    });
+    document.getElementById('step-counter').innerText = `${idx + 1} / ${constructionSteps.length}`;
+    document.getElementById('step-desc').innerText = constructionSteps[idx].desc;
+    document.getElementById('btn-prev').disabled = (idx === 0);
+    document.getElementById('btn-next').disabled = (idx === constructionSteps.length - 1);
+}
+
+function nextStep() {
+    if (currentStepIdx < constructionSteps.length - 1) {
+        renderStep(currentStepIdx + 1);
+    } else {
+        stopAutoPlay();
+    }
+}
+
+function prevStep() {
+    stopAutoPlay();
+    if (currentStepIdx > 0) {
+        renderStep(currentStepIdx - 1);
+    }
+}
+
+function toggleAutoPlay() {
+    if (autoPlayTimer) {
+        stopAutoPlay();
+    } else {
+        if (currentStepIdx === constructionSteps.length - 1) renderStep(0);
+        document.getElementById('btn-auto').innerText = '⏸️ Pauza';
+        autoPlayTimer = setInterval(() => {
+            if (currentStepIdx < constructionSteps.length - 1) {
+                renderStep(currentStepIdx + 1);
+            } else {
+                stopAutoPlay();
+            }
+        }, 1800);
+    }
+}
+
+function stopAutoPlay() {
+    if (autoPlayTimer) {
+        clearInterval(autoPlayTimer);
+        autoPlayTimer = null;
+    }
+    const btn = document.getElementById('btn-auto');
+    if (btn) btn.innerText = '⏯️ Avto';
+}
+
+// ==================== QUIZ & TEACHER PANEL ====================
+function renderQuiz() {
+    const container = document.getElementById('quiz-container');
+    container.innerHTML = '';
+    state.questions.forEach((item, qIdx) => {
+        const div = document.createElement('div');
+        div.className = 'quiz-item';
+        div.innerHTML = `<strong>${qIdx + 1}. ${item.q}</strong>`;
+        const grid = document.createElement('div');
+        grid.className = 'options-grid';
+
+        item.opts.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'opt-btn';
+            btn.innerText = opt;
+            btn.onclick = () => {
+                if (grid.dataset.answered) return;
+                grid.dataset.answered = 'true';
+                if (opt.trim() === item.ans.trim()) {
+                    btn.classList.add('correct');
+                    state.score += 10;
+                    state.solved += 1;
+                    saveState();
+                } else {
+                    btn.classList.add('wrong');
+                    Array.from(grid.children).forEach(b => {
+                        if (b.innerText.trim() === item.ans.trim()) b.classList.add('correct');
+                    });
+                }
+            };
+            grid.appendChild(btn);
+        });
+        div.appendChild(grid);
+        container.appendChild(div);
+    });
+}
+
+function unlockTeacher() {
+    const pin = document.getElementById('teacher-pin').value;
+    if (pin === '1234') {
+        document.getElementById('teacher-auth').style.display = 'none';
+        document.getElementById('teacher-form').style.display = 'block';
+    } else {
+        alert("Noto'g'ri PIN-kod! Standart kod: 1234");
+    }
+}
+
+function addQuestion() {
+    const q = document.getElementById('q-text').value.trim();
+    const optsRaw = document.getElementById('q-opts').value.trim();
+    const ans = document.getElementById('q-ans').value.trim();
+    if (!q || !optsRaw || !ans) {
+        alert("Barcha maydonlarni to'ldiring!");
+        return;
+    }
+    const opts = optsRaw.split(',').map(s => s.trim()).filter(Boolean);
+    state.questions.push({ q, opts, ans });
+    saveState();
+    renderQuiz();
+    document.getElementById('q-text').value = '';
+    document.getElementById('q-opts').value = '';
+    document.getElementById('q-ans').value = '';
+    alert("Yangi mashq muvaffaqiyatli qo'shildi!");
+}
+
+// Init
+updateStatsUI();
+renderQuiz();
+initThree();
+</script>
+</body>
+</html>
